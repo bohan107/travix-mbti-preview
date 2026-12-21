@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="robots" content="noindex">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0E0E0E">
+  <title>What’s Your Trading MBTI? · Travix Christmas Edition</title>
+  <meta name="description" content="Paste your Hyperliquid or Lighter address and find out which of 16 Christmas sharks you trade like.">
+  <meta property="og:title" content="What’s Your Trading MBTI?">
+  <meta property="og:description" content="Your real trades, turned into one of 16 Christmas sharks.">
+  <meta property="og:type" content="website">
+  <link rel="canonical" href="https://bohan107.github.io/travix-mbti-preview/">
+  <meta property="og:url" content="https://bohan107.github.io/travix-mbti-preview/">
+  <meta property="og:image" content="https://bohan107.github.io/travix-mbti-preview/cover.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@Travix_fi">
+  <meta name="twitter:image" content="https://bohan107.github.io/travix-mbti-preview/cover.jpg">
+  <link rel="icon" href="travix-symbol-teal.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"><div id="focusLight"></div><div id="winter"></div><canvas id="flakes"></canvas><div id="snow"></div><div id="paper"></div></div>
+  <div id="snowTrail" aria-hidden="true"></div>
+  <header>
+    <button class="homeBtn bare" aria-label="Travix Trading MBTI home" data-action="home"><img alt="Travix" src="travix-logo-on-dark.svg"><span>Trading MBTI</span></button>
+    <nav aria-label="Quiz tools">
+      <button class="bare" data-action="gallery" aria-label="Card collection"><i data-ico="deck"></i><span>Cards</span></button>
+      <button class="bare" data-action="rules" aria-label="How to play"><i data-ico="help"></i><span>How to play</span></button>
+      <button class="bare circle" data-action="sound" id="sound" aria-label="Mute music" aria-pressed="true"><i data-ico="on"></i></button>
+    </nav>
+  </header>
+  <main id="main" tabindex="-1"></main>
+  <dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
+  <div id="toaster" role="status" aria-live="polite"></div>
+  <noscript>Turn on JavaScript to play the Travix Trading MBTI quiz.</noscript>
+  <script src="data.js"></script>
+  <script src="qr.js"></script>
+  <script src="card.js"></script>
+  <script src="analyze.js"></script>
+  <script src="effects.js?v=music-on-1"></script>
+  <script src="app.js"></script>
+</body>
+</html>
