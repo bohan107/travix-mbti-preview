@@ -261,9 +261,9 @@ dialog[open]::backdrop{animation:fadeIn .2s}
 .earned:not(.ready):not(.failed) .turner{transform:rotateY(-180deg);animation:present .44s cubic-bezier(.19,.85,.27,1.18) both}
 .earned.ready .reveal:not(.revealed) .turner{animation:unwrap .69s cubic-bezier(.21,.72,.26,1)}
 .revealed:not(.spinning) .backFace,.linked .reveal:not(.spinning) .backFace,.sampleStage:not(.spinning) .backFace{display:none}
-.earned:not(.ready) .fullCard{pointer-events:none}
+.earned:not(.ready):not(.failed) .fullCard{pointer-events:none}
 .failed .backFace{display:none}
-.earned:not(.ready) .resultActions{visibility:hidden}
+.earned:not(.ready):not(.failed) .resultActions{visibility:hidden}
 .ready .resultActions{animation:dropIn .32s .36s backwards}
 .linked .resultActions{animation-delay:0s}
 @keyframes present{from{transform:scale(.65) rotate(-8deg) rotateY(-206deg);opacity:0}to{transform:rotateY(-180deg);opacity:1}}
@@ -409,3 +409,34 @@ dialog[open]::backdrop{animation:fadeIn .2s}
 .receipts>p{text-align:center;font-size:.92rem;margin-top:14px}
 @media(min-width:761px){.pitch{--size:clamp(56px,min(7.6vw,11.5svh),130px)}.actionsStart{margin-top:clamp(14px,2.4svh,30px)}#walletForm .btn{width:100%;font-size:1.25rem;min-height:58px}}
 @media(max-width:760px){.actionsStart{order:2;width:min(88vw,420px);margin:1.6svh auto 0}.heroArt{order:3}.heroArt{margin-top:2svh}#walletForm .btn{width:100%}.receipts ul{grid-template-columns:1fr}.receipts{padding:0 2vw}}
+
+/* Year story before the card */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.story{max-width:760px;margin:0 auto;padding:1svh 5vw 40px;min-height:calc(100svh - var(--head));display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;animation:arrive .3s ease-out}
+.ticks{display:flex;gap:8px;width:100%}
+.ticks i{flex:1;height:5px;border-radius:9px;background:rgb(255 255 255/.22);overflow:hidden}
+.ticks b{display:block;height:100%;background:var(--gold);transform:scaleX(0);transform-origin:left}
+.ticks .done b{transform:none}
+.ticks .now b{animation:fillStrip 6s linear forwards}
+.story.paused .ticks b,body:has(dialog[open]) .ticks b{animation-play-state:paused}
+.storyTop{display:flex;justify-content:space-between;width:100%;font-weight:700;padding:10px 0 4svh}
+.storyTop button{min-height:32px;margin-left:22px}
+.story h1{font:800 clamp(1.25rem,2.6vw,1.8rem)/1.2 Archivo,Arial,sans-serif;color:var(--gold)}
+.story .big{font:400 clamp(76px,min(25vw,27svh),220px)/1.08 var(--disp);margin:.06em 0 .1em;animation:stamp .45s ease-out;font-variant-numeric:tabular-nums}
+.story .big.long{font-size:clamp(44px,min(16vw,20svh),150px)}
+.story .line{font-size:1.2rem;font-weight:700}
+.fineLine{margin-top:8px;max-width:46ch}
+.months{display:grid;grid-template-columns:repeat(12,1fr);gap:clamp(5px,1vw,10px);width:min(100%,520px);height:clamp(76px,14svh,120px);margin-bottom:20px}
+.months i{display:flex;flex-direction:column;justify-content:flex-end;gap:5px;font-style:normal;font-size:.8rem;font-weight:700;min-height:0}
+.months b{background:var(--paper);border-radius:4px 4px 0 0;opacity:.55}
+.months .top{color:var(--gold)}.months .top b{background:var(--gold);opacity:1}
+.ranks{list-style:none;padding:0;margin:0 0 20px;width:min(100%,520px);display:grid;gap:10px}
+.ranks li{display:grid;grid-template-columns:6.5em 1fr 3em;gap:12px;align-items:center;font-weight:800;text-align:left}
+.ranks span{overflow:hidden;text-overflow:ellipsis}
+.ranks i{height:14px;border-radius:7px;background:rgb(255 255 255/.16);overflow:hidden}
+.ranks b{display:block;height:100%;background:var(--paper);border-radius:7px}.ranks li:first-child b{background:var(--gold)}
+.ranks strong{text-align:right}
+.storyNav{display:flex;gap:12px;margin-top:4svh}
+.storyNav .btn:last-child{min-width:190px}
+@media(max-width:760px){.story{justify-content:flex-start;padding-top:2svh}.storyNav{width:100%;margin-top:auto;padding-top:3svh}.storyNav .btn{padding:0 16px}.storyNav .btn:last-child{flex:1}}
+@media(prefers-reduced-motion:reduce){.ticks .now b{animation:none;transform:none}.story,.story .big{animation:none}.storyTop [data-action=pause]{display:none}}

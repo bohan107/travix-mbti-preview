@@ -79,7 +79,7 @@ function home(){
          <label for="wallet">Paste your Hyperliquid or Lighter address</label>
          <input id="wallet" name="wallet" type="text" placeholder="0x…" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" aria-describedby="walletNote" value="${wallet}">
          <button class="btn" type="submit">${icon('gift')} Read my trades</button>
-         <p id="walletNote" role="status">Public trades only. Nothing to connect or sign.</p>
+         <p id="walletNote" role="status">Public 2026 trades only. Nothing to connect or sign.</p>
        </form>
        <button class="bare quizLink" data-action="start">No trades yet? Answer 4 questions</button>
      </div>
@@ -140,11 +140,11 @@ async function result(k,mine){
  ${mine?'<p class="shareNote">To get a beta invite: save your card, attach it to your post and tag a friend.</p>':''}
  ${mine&&trades?receipts(trades):''}
  ${breakdown(p)}
- <div class="under">${mine?`<button class="bare" data-action="${trades?'home':'retake'}">${icon('again')} ${trades?'Another address':'Retake'}</button><button class="bare" data-action="rules">${icon('gift')} Beta invite</button>`:`<button class="bare" data-action="gallery">${icon('deck')} Cards</button>`}</div>
+ <div class="under">${mine?`<button class="bare" data-action="${trades?'home':'retake'}">${icon('again')} ${trades?'Another address':'Retake'}</button>${trades?`<button class="bare" data-action="replay">${icon('clock')} Replay</button>`:''}<button class="bare" data-action="rules">${icon('gift')} Beta invite</button>`:`<button class="bare" data-action="gallery">${icon('deck')} Cards</button>`}</div>
  </div></section>`);
  const id=showId;
  try{
-   const [blob]=await Promise.all([compose(k,mine&&trades?cardStats(trades.m):null),mine&&!fx.reduce.matches?delay(490):null]);
+   const [blob]=await Promise.all([compose(k,mine&&trades?cardStats(trades):null),mine&&!fx.reduce.matches?delay(490):null]);
    if(id!==showId)return;cardBlob=blob;writeImage(blob);
    const img=one('#fullCard');if(img.decode)await img.decode();
    if(id!==showId)return;
@@ -158,7 +158,7 @@ async function result(k,mine){
  }
 }
 function rules(){
- popup('How to play',`<p class="inviteCopy">Paste your address to get a card based on your real Hyperliquid and Lighter trades, or answer four questions.</p>
+ popup('How to play',`<p class="inviteCopy">Paste your address to get a card based on your real 2026 trades on Hyperliquid and Lighter, or answer four questions.</p>
  <p class="inviteCopy">For a beta invite, follow <a href="${CAMPAIGN.profile}" target="_blank" rel="noopener noreferrer">@Travix_fi</a> and quote ${post?'<a href="'+post+'" target="_blank" rel="noopener noreferrer">our X post</a>':'our Dec 24 post'} with your card and tag a friend.</p>
  <p class="fine">We’ll check your post and DM your invite within 48 hours, while codes last. Your browser reads your trades straight from the exchanges. We don’t store your address.</p><button class="btn" data-action="close">Got it</button>`)
 }
@@ -189,7 +189,7 @@ async function copy(str,button){
 function sharedURL(k){return new URL('r/'+k+'/',quizURL).href}
 function caption(k){
  const p=TYPES[k];
- if(live&&trades)return `My trades say I’m ${p.code}, ${p.name} 🎄\n${cardStats(trades.m).map(s=>s.join(' ')).join(' · ')}\n\nMy nemesis is ${p.nemesis}. You know who you are. @Travix_fi`;
+ if(live&&trades)return `My trades say I’m ${p.code}, ${p.name} 🎄\n${cardStats(trades).map(s=>s.join(' ')).join(' · ')}\n\nMy nemesis is ${p.nemesis}. You know who you are. @Travix_fi`;
  return `I got ${p.code} — ${p.name}. 🎄 ${p.quip}\n\nWhat’s your Trading MBTI? @Travix_fi`
 }
 function xIntent(k){
@@ -213,9 +213,61 @@ async function more(){
 const pct=x=>Math.round(x*100)+'%';
 const span=h=>h<1/60?'under 1 min':h<1?Math.round(h*60)+' min':h<48?(h<10?+h.toFixed(1):Math.round(h))+'h':Math.round(h/24)+' days';
 const safe=s=>String(s).replace(/[^\w.-]/g,'').slice(0,12);
-function cardStats(m){return [m.taker>ONCHAIN.CUT.taker?[pct(m.taker),'taker']:[pct(1-m.taker),'maker'],[pct(m.topShare),safe(m.top)],[span(m.holdHours),'typical hold']]}
-function receipts({code,m,venues,failed}){
- const day=t=>new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+// Never print a flat zero on the card when some trades could not be read.
+function cardStats(r){const {m}=r;return [[pct(m.winRate),'win rate'],!m.liquidations&&gaps(r)?[m.fills.toLocaleString('en-US'),'trades']:[m.liquidations.toLocaleString('en-US'),m.liquidations===1?'liquidation':'liquidations'],[safe(m.top),'top market']]}
+const num=n=>n.toLocaleString('en-US');
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function gaps({partial,failed}){
+ return [...partial.map(p=>p.missing==='newest'?`We couldn’t read all your ${p.venue} trades, so the newest ones may be missing.`:p.venue==='Hyperliquid'?'Hyperliquid only keeps recent trades, so older ones may be missing.':'We read your most recent Lighter trades only.'),
+  ...failed.map(v=>v+' didn’t respond, so it’s not included.')].join(' ')
+}
+// The build-up: three facts from the year, one per page, then the card.
+function slides(r){
+ const {m}=r,busy=m.months.indexOf(Math.max(...m.months)),peak=m.months[busy],gap=gaps(r);
+ const active=m.months.filter(Boolean).length,n=m.liquidations;
+ return [
+  {title:`Your trades in ${ONCHAIN.YEAR}`,big:m.fills,
+   extra:`<div class="months" aria-hidden="true">${m.months.map((v,i)=>`<i class="${i===busy?'top':''}"><b style="height:${v?Math.max(6,v/peak*100):0}%"></b>${MONTHS[i][0]}</i>`).join('')}</div>`,
+   line:active>1?`${MONTHS[busy]} was your busiest month: ${num(peak)} trades.`:`All of them in ${MONTHS[busy]}.`,fine:gap},
+  {title:'Your favorite market',big:safe(m.top),
+   extra:`<ol class="ranks">${m.ranked.map(c=>`<li><span>${safe(c.coin)}</span><i><b style="width:${Math.max(2,c.share*100)}%"></b></i><strong>${c.share<.01?'<1%':pct(c.share)}</strong></li>`).join('')}</ol>`,
+   line:m.coins>1?`Share of your volume, across ${m.coins} markets.`:'The only market you traded.'},
+  {title:'Positions liquidated',big:n,extra:'',
+   line:n>1?'The exchange closed these for you.':n?'The exchange closed that one for you.':gap?'None in the trades we could read.':'Not once this year.',
+   fine:'Next: your trading type.'}
+ ]
+}
+let step=0,paused=false;
+function story(i=0){
+ step=i;
+ const all=slides(trades),s=all[i],last=i===all.length-1,count=typeof s.big==='number';
+ setPage('story',`<section class="story ${paused?'paused':''}">
+ <div class="ticks" aria-hidden="true">${all.map((_,j)=>`<i class="${j<i?'done':j===i?'now':''}"><b></b></i>`).join('')}</div>
+ <div class="storyTop"><span>${i+1} / ${all.length}</span><span><button class="bare" data-action="pause">${paused?'Play':'Pause'}</button><button class="bare" data-action="skip">Skip</button></span></div>
+ <h1>${s.title}</h1>
+ <p class="big ${!count&&s.big.length>5?'long':''}">${count?`<span class="sr">${num(s.big)}</span><span id="count" aria-hidden="true">${num(s.big)}</span>`:s.big}</p>
+ ${s.extra}
+ <p class="line">${s.line}</p>${s.fine?`<p class="fineLine">${s.fine}</p>`:''}
+ <div class="storyNav"><button class="btn white" data-action="${i?'prev':'home'}">Back</button><button class="btn" data-action="next">${last?icon('gift')+' Unwrap my type':'Next'}</button></div>
+ </section>`);
+ if(count&&!fx.reduce.matches)countUp(one('#count'),s.big);
+ // The progress bar is the timer, so pausing it pauses the story.
+ one('.ticks .now b').addEventListener('animationend',()=>advance());
+ ding([[523.25],[659.26],[783.99]][i])
+}
+function countUp(el,to){
+ const t0=performance.now();
+ const go=t=>{if(!el.isConnected)return;const k=Math.min(1,Math.max(0,(t-t0)/900));el.textContent=num(Math.round(to*(1-(1-k)**3)));if(k<1)requestAnimationFrame(go)};
+ requestAnimationFrame(go)
+}
+function advance(by=1){
+ if(screen!=='story'||lock)return;
+ const to=step+by;
+ if(to<0)leave(home,true);else leave(()=>to>2?result(trades.code,true):story(to),by<0)
+}
+function receipts(r){
+ const {code,m,venues}=r;
+ const day=t=>new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
  const loss=m.liquidations&&code[2]==='F'?`${m.liquidations} liquidation${m.liquidations>1?'s':''} in ${m.trips} closed positions.`
    :!m.losses?'No losing positions in this stretch.':!m.wins?'No winning positions in this stretch.'
    :`Your average loss is ${m.lossRatio.toFixed(1)}x your average win.`;
@@ -225,7 +277,7 @@ function receipts({code,m,venues,failed}){
   [code[2],code[2]==='T'?'You cut losers':'You get attached',loss],
   [code[3],code[3]==='J'?'You sit with the plan':'You can’t sit still',`You typically hold for ${span(m.holdHours)}.`]];
  return `<section class="receipts" aria-label="Why you got ${code}"><ul>${rows.map(r=>`<li><b>${r[0]}</b><div><strong>${r[1]}</strong>${r[2]}</div></li>`).join('')}</ul>
- <p>Your latest ${m.fills.toLocaleString('en-US')} fills on ${venues.join(' and ')}, ${day(m.from)} to ${day(m.to)}.${failed.length?' '+failed.join(' and ')+' didn’t respond, so it’s not included.':''}</p></section>`
+ <p>${num(m.fills)} trades on ${venues.join(' and ')}, ${day(m.from)} to ${day(m.to)}. Win rate counts closed positions, before fees. ${gaps(r)}</p></section>`
 }
 async function readWallet(form){
  if(lock)return;
@@ -233,15 +285,15 @@ async function readWallet(form){
  wallet=input.value.trim();
  const say=(t,bad)=>{note.textContent=t;note.classList.toggle('bad',!!bad);input.setAttribute('aria-invalid',bad?'true':'false')};
  if(!/^0x[0-9a-fA-F]{40}$/.test(wallet)){say('That’s not a full address. It starts with 0x and has 42 characters.',true);input.focus();return}
- const id=showId,old=btn.innerHTML;btn.disabled=true;btn.textContent='Reading your trades…';say('Checking Hyperliquid and Lighter.');
+ const id=showId,old=btn.innerHTML;btn.disabled=true;btn.textContent='Reading your trades…';say('Checking your 2026 trades on Hyperliquid and Lighter.');
  try{
-  const r=await ONCHAIN.analyze(wallet);
+  const r=await ONCHAIN.analyze(wallet,n=>{if(id===showId)say(`Read ${num(n)} trades so far…`)});
   if(id!==showId)return;
-  clearHash();trades=r;leave(()=>result(r.code,true))
+  clearHash();trades=r;paused=false;leave(()=>story(0))
  }catch(e){
   if(id!==showId)return;
   btn.disabled=false;btn.innerHTML=old;
-  say(e.message==='few'?'We need at least 5 closed perp positions to judge you. Try another address, or answer the 4 questions.'
+  say(e.message==='few'?'We need at least 5 closed perp positions in 2026 to judge you. Try another address, or answer the 4 questions.'
    :e.message==='busy'?'The exchange is busy. Wait a few seconds and try again.'
    :'We couldn’t reach the exchanges. Check your connection and try again.',true)
  }
@@ -272,6 +324,11 @@ document.addEventListener('click',async e=>{
    case 'home':clearHash();if(screen!=='home')leave(home,true);break;
    case 'start':case 'retake':clearHash();ding([523,659]);answers=[];trades=null;leave(quiz);break;
    case 'back':leave(()=>{if(answers.length){answers.pop();quiz()}else home()},true);break;
+   case 'next':advance();break;
+   case 'prev':advance(-1);break;
+   case 'skip':leave(()=>result(trades.code,true));break;
+   case 'replay':paused=false;leave(()=>story(0),true);break;
+   case 'pause':paused=one('.story').classList.toggle('paused');el.textContent=paused?'Play':'Pause';break;
    case 'focusWallet':one('#wallet')?.focus();break;
    case 'rules':rules();break;
    case 'gallery':gallery();break;
@@ -284,6 +341,7 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('keydown',e=>{
  if(e.target.matches?.('.fullCard')&&['Enter',' '].includes(e.key)){e.preventDefault();if(!e.repeat)fx.spin(e.target);return}
+ if(!modal.open&&screen==='story'&&!e.repeat&&['ArrowRight','ArrowLeft'].includes(e.key)){advance(e.key==='ArrowRight'?1:-1);return}
  if(modal.open||screen!=='quiz'||e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;
  if(['a','b'].includes(e.key.toLowerCase()))choose(e.key.toLowerCase()==='a'?1:2)
 });

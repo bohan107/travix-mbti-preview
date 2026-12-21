@@ -49,7 +49,7 @@ globalThis.drawCard = function(c,p,shark,logo,url,stats){
   if(stats)stats.forEach(([n,t],i)=>{
     const w=176,x=869+(i-1)*(w+12);
     box(x-w/2,482,w,74,12,white,ink,4);
-    label(n,x,518,w-18,'800 30px Archivo, Arial',ink);
+    label(n,x,519,w-18,'800 32px Archivo, Arial',ink);
     label(t,x,543,w-18,'700 19px Archivo, Arial',ink)
   });
   // The code opens a clean quiz. Long hostnames appear only in the QR.

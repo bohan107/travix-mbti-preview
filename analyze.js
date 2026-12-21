@@ -4,6 +4,8 @@
 (() => {
 const MAJORS=new Set(['BTC','ETH','SOL','UBTC','UETH','USOL','WBTC','WETH']);
 const HL='https://api.hyperliquid.xyz/info',LT='https://mainnet.zklighter.elliot.ai/api/v1/';
+// Only this calendar year counts (UTC).
+const YEAR=2026,START=Date.UTC(YEAR,0,1),END=Date.UTC(YEAR+1,0,1);
 const HOUR=36e5,MIN_CLOSES=5,MIN_FILLS=10;
 // Middle values from a sample of real wallets: about half land on each side.
 const CUT={taker:.92,majors:.48,lossRatio:1.25,holdHours:1.5,liqRate:.05};
@@ -24,9 +26,20 @@ async function once(url,init){
   }catch(e){throw new Error(e.message==='busy'?'busy':'network')}finally{clearTimeout(t)}
 }
 // Common fill: {coin,time,usd,size,taker,signed,start,pnl,liq,venue}
-async function fromHyperliquid(user){
-  const raw=await json(HL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'userFills',user,aggregateByTime:true})});
-  return parseHL(raw||[],user)
+async function fromHyperliquid(user,tick){
+  // Pages run oldest to newest. Hyperliquid only keeps about the latest 10,000 fills.
+  const seen=new Set(),all=[];let from=START,partial=false;
+  for(let page=0;;page++){
+    if(page===8){partial='newest';break}
+    let d;
+    try{d=await json(HL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'userFillsByTime',user,startTime:from,endTime:END-1,aggregateByTime:true})})}
+    catch(e){if(!all.length)throw e;partial='newest';break}
+    const fresh=(d||[]).filter(f=>!seen.has(f.tid));
+    if(!fresh.length)break;
+    fresh.forEach(f=>{seen.add(f.tid);all.push(f)});tick(fresh.length);
+    from=fresh.reduce((t,f)=>Math.max(t,f.time),from)
+  }
+  return {fills:parseHL(all,user),partial:partial||(all.length>=1e4?'oldest':false)}
 }
 function parseHL(raw,user){
   return raw.filter(f=>/Long|Short|Liquidat|Deleverag/i.test(f.dir)).map(f=>{
@@ -35,19 +48,27 @@ function parseHL(raw,user){
       pnl:+f.closedPnl,liq:!!f.liquidation&&f.liquidation.liquidatedUser?.toLowerCase()===user.toLowerCase(),venue:'Hyperliquid'}
   })
 }
-async function fromLighter(user){
+async function fromLighter(user,tick){
   const found=await json(LT+'accountsByL1Address?l1_address='+user);
-  const subs=(found?.sub_accounts||[]).slice(0,3);
+  const every=found?.sub_accounts||[],subs=every.slice(0,3);
+  let partial=every.length>subs.length?'oldest':false;
   const lists=await Promise.all(subs.map(async s=>{
-    let cursor='',all=[];
-    for(let page=0;page<4;page++){
-      const d=await json(LT+`trades?sort_by=timestamp&limit=100&account_index=${s.index}`+(cursor?'&cursor='+encodeURIComponent(cursor):''));
+    // Pages run newest to oldest, so stop once a page reaches last year.
+    let cursor='';const all=[];
+    for(let page=0;;page++){
+      if(page===10){partial='oldest';break}
+      let d;
+      try{d=await json(LT+`trades?sort_by=timestamp&limit=100&account_index=${s.index}`+(cursor?'&cursor='+encodeURIComponent(cursor):''))}
+      catch(e){if(!all.length)throw e;partial='oldest';break}
       if(!d?.trades?.length)break;
-      all=all.concat(d.trades);cursor=d.next_cursor;if(!cursor)break
+      const inYear=d.trades.filter(t=>t.timestamp>=START&&t.timestamp<END);
+      all.push(...inYear);tick(inYear.length);
+      cursor=d.next_cursor;if(!cursor||d.trades.at(-1).timestamp<START)break
     }
-    return parseLT(all,s.index)
+    // One order can fill in pieces that share a timestamp. Oldest first keeps them in order.
+    return parseLT(all.reverse(),s.index)
   }));
-  return lists.flat()
+  return {fills:lists.flat(),partial}
 }
 function parseLT(raw,index){
   return raw.filter(t=>t.market_kind==='perps'&&t.ask_account_id!==t.bid_account_id).map(t=>{
@@ -82,7 +103,15 @@ function measure(fills){
   }
   const mean=a=>a.length?sum(a,x=>x)/a.length:null;
   const byCoin={};fills.forEach(f=>{const c=base(f.coin);byCoin[c]=(byCoin[c]||0)+f.usd});
-  const top=Object.entries(byCoin).sort((a,b)=>b[1]-a[1])[0];
+  const ranked=Object.entries(byCoin).sort((a,b)=>b[1]-a[1]),top=ranked[0];
+  const months=Array(12).fill(0);fills.forEach(f=>months[new Date(f.time).getUTCMonth()]++);
+  // One liquidation can fill in several pieces. Pieces within a minute of each other count once.
+  let liquidations=0;const lastLiq=new Map();
+  for(const f of fills)if(f.liq){
+    const k=f.venue+(f.acct??'')+f.coin;
+    if(!(f.time-lastLiq.get(k)<6e4))liquidations++;
+    lastLiq.set(k,f.time)
+  }
   return {
     fills:fills.length,closes,trips:holds.length,volume:total,
     from:fills[0]?.time,to:fills.at(-1)?.time,
@@ -91,22 +120,25 @@ function measure(fills){
     coins:Object.keys(byCoin).length,top:top?.[0],topShare:top?top[1]/total:0,
     holdHours:median(holds),wins:wins.length,losses:losses.length,
     lossRatio:wins.length&&losses.length?mean(losses)/mean(wins):losses.length?9:0,
-    liquidations:new Set(fills.filter(f=>f.liq).map(f=>f.coin+Math.floor(f.time/6e4))).size
+    winRate:wins.length+losses.length?wins.length/(wins.length+losses.length):0,
+    liquidations,months,ranked:ranked.slice(0,3).map(([coin,usd])=>({coin,share:usd/total}))
   }
 }
 function score(m){
   const T=m.lossRatio<=CUT.lossRatio&&m.liquidations/m.trips<=CUT.liqRate;
   return (m.taker>CUT.taker?'E':'I')+(m.majors>=CUT.majors?'S':'N')+(T?'T':'F')+(m.holdHours>=CUT.holdHours?'J':'P')
 }
-async function analyze(user){
-  const got=await Promise.allSettled([fromHyperliquid(user),fromLighter(user)]);
+async function analyze(user,onProgress){
+  let read=0;const tick=n=>{read+=n;if(n)onProgress?.(read)};
+  const got=await Promise.allSettled([fromHyperliquid(user,tick),fromLighter(user,tick)]);
   const ok=got.filter(r=>r.status==='fulfilled');
-  const fills=ok.flatMap(r=>r.value);
+  const fills=ok.flatMap(r=>r.value.fills);
   const failed=got.map((r,i)=>r.status==='rejected'?['Hyperliquid','Lighter'][i]:0).filter(Boolean);
   if(!fills.length&&failed.length)throw new Error(got.find(r=>r.status==='rejected').reason.message);
   const m=fills.length?measure(fills):null;
-  if(!m||m.fills<MIN_FILLS||m.trips<MIN_CLOSES)throw new Error('few');
-  return {code:score(m),m,venues:[...new Set(fills.map(f=>f.venue))],failed}
+  if(!m||m.fills<MIN_FILLS||m.trips<MIN_CLOSES)throw new Error(failed.length?got.find(r=>r.status==='rejected').reason.message:'few');
+  return {code:score(m),m,venues:[...new Set(fills.map(f=>f.venue))],failed,
+    partial:got.map((r,i)=>r.value?.partial?{venue:['Hyperliquid','Lighter'][i],missing:r.value.partial}:0).filter(Boolean)}
 }
-globalThis.ONCHAIN={analyze,measure,score,parseHL,parseLT,CUT};
+globalThis.ONCHAIN={analyze,measure,score,parseHL,parseLT,CUT,YEAR};
 })();
